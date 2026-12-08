@@ -69,6 +69,146 @@
         "Endposition: Arm gestreckt hinter den Körper.",
         "Bewegung: nach hinten wegdrücken."
       ]
+    },
+    {
+      "name": "Liegestütze",
+      "cat": "push",
+      "muscle": "Brust, Trizeps, Schultern",
+      "equipment": "calisthenics",
+      "bi": true,
+      "imageNumber": 129,
+      "description": "Körper bildet eine gerade Linie von Kopf bis Ferse. Leichter: auf den Knien ausführen.",
+      "steps": [
+        "Startposition: Hände schulterbreit, Arme gestreckt, Körper gerade.",
+        "Brust kontrolliert bis knapp über den Boden absenken, Ellbogen ca. 45° am Körper.",
+        "Kraftvoll zurück in die Startposition drücken."
+      ]
+    },
+    {
+      "name": "Klimmzüge",
+      "cat": "pull",
+      "muscle": "Latissimus, Bizeps, Rücken oben",
+      "equipment": "calisthenics",
+      "bi": true,
+      "imageNumber": 130,
+      "description": "Ohne Schwung ausführen. Leichter: mit Widerstandsband oder nur Negativ-Phase.",
+      "steps": [
+        "Startposition: Stange im Obergriff etwas breiter als schulterbreit, Arme gestreckt.",
+        "Schulterblätter nach unten ziehen und Körper hochziehen, bis das Kinn über der Stange ist.",
+        "Langsam und kontrolliert ablassen."
+      ]
+    },
+    {
+      "name": "Bank-Dips",
+      "cat": "push",
+      "muscle": "Trizeps, Brust, Schultern",
+      "equipment": "calisthenics",
+      "bi": true,
+      "imageNumber": 131,
+      "description": "Rücken nah an der Bank halten, Schultern nicht hochziehen. Schwerer: Beine gestreckt.",
+      "steps": [
+        "Startposition: Hände hinter dem Körper auf der Bankkante, Arme gestreckt.",
+        "Körper absenken, bis die Oberarme etwa waagerecht sind.",
+        "Über die Trizeps zurück nach oben drücken."
+      ]
+    },
+    {
+      "name": "Kniebeugen Körpergewicht",
+      "cat": "legs",
+      "muscle": "Quadrizeps, Gesäßmuskel, Beinbizeps",
+      "equipment": "calisthenics",
+      "bi": true,
+      "imageNumber": 132,
+      "description": "Fersen bleiben am Boden, Knie zeigen in Richtung der Fußspitzen.",
+      "steps": [
+        "Startposition: Füße schulterbreit, Arme nach vorne gestreckt.",
+        "Hüfte nach hinten schieben und tief gehen, bis die Oberschenkel mindestens waagerecht sind.",
+        "Über die Fersen kraftvoll aufrichten."
+      ]
+    },
+    {
+      "name": "Ausfallschritte",
+      "cat": "legs",
+      "muscle": "Quadrizeps, Gesäßmuskel, Beinbizeps",
+      "equipment": "calisthenics",
+      "bi": false,
+      "imageNumber": 133,
+      "description": "Oberkörper aufrecht halten, das vordere Knie nicht nach innen fallen lassen.",
+      "steps": [
+        "Startposition: aufrechter Stand, Hände an der Hüfte.",
+        "Großen Schritt nach vorne, beide Knie beugen bis das hintere Knie knapp über dem Boden ist.",
+        "Über das vordere Bein zurück in den Stand drücken."
+      ]
+    },
+    {
+      "name": "Beckenheben",
+      "cat": "legs",
+      "muscle": "Gesäßmuskel, Beinbizeps, unterer Rücken",
+      "equipment": "calisthenics",
+      "bi": true,
+      "imageNumber": 134,
+      "description": "Oben das Gesäß bewusst anspannen, nicht ins Hohlkreuz gehen.",
+      "steps": [
+        "Startposition: Rückenlage, Knie gebeugt, Füße hüftbreit aufgestellt.",
+        "Becken anheben, bis Knie, Hüfte und Schultern eine Linie bilden.",
+        "Kurz halten und kontrolliert absenken."
+      ]
+    },
+    {
+      "name": "Unterarmstütz",
+      "cat": "core",
+      "muscle": "Bauch, Rumpf, Schultern",
+      "equipment": "calisthenics",
+      "bi": true,
+      "imageNumber": 135,
+      "description": "Statische Halteübung. Bauch und Gesäß anspannen, Hüfte weder durchhängen lassen noch hochstrecken.",
+      "steps": [
+        "Startposition: Unterarme unter den Schultern, Beine gestreckt auf den Zehenspitzen.",
+        "Körper in eine gerade Linie bringen und Spannung aufbauen.",
+        "Position halten, ruhig weiteratmen."
+      ]
+    },
+    {
+      "name": "Seitstütz",
+      "cat": "core",
+      "muscle": "Seitliche Bauchmuskeln, Rumpf, Schultern",
+      "equipment": "calisthenics",
+      "bi": false,
+      "imageNumber": 136,
+      "description": "Hüfte bleibt oben, Körper in einer Linie. Leichter: unteres Knie aufsetzen.",
+      "steps": [
+        "Startposition: Seitlage, Unterarm unter der Schulter, Beine gestreckt übereinander.",
+        "Hüfte anheben, bis der Körper eine gerade Linie bildet.",
+        "Position halten, dann Seite wechseln."
+      ]
+    },
+    {
+      "name": "Mountain Climbers",
+      "cat": "core",
+      "muscle": "Bauch, Hüftbeuger, Schultern",
+      "equipment": "calisthenics",
+      "bi": true,
+      "imageNumber": 137,
+      "description": "Hüfte tief halten und Schultern über den Händen. Tempo steigern für mehr Ausdauer.",
+      "steps": [
+        "Startposition: hoher Liegestütz, Arme gestreckt.",
+        "Ein Knie zügig Richtung Brust ziehen.",
+        "Beine im Wechsel schnell tauschen."
+      ]
+    },
+    {
+      "name": "Superman",
+      "cat": "core",
+      "muscle": "Rückenstrecker, Gesäßmuskel, Schultern",
+      "equipment": "calisthenics",
+      "bi": true,
+      "imageNumber": 138,
+      "description": "Blick zum Boden, Nacken lang. Bewegung langsam ausführen.",
+      "steps": [
+        "Startposition: Bauchlage, Arme nach vorne gestreckt.",
+        "Arme, Brust und Beine gleichzeitig leicht vom Boden abheben.",
+        "Kurz halten und kontrolliert ablegen."
+      ]
     }
   ]
 }
