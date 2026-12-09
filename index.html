@@ -2639,7 +2639,11 @@ function doDeleteDay(){
 }
 function closeConfirm(){
   pendingDeleteDi=-1;
-  document.getElementById('confirmOverlay').classList.add('hidden');
+  var ov=document.getElementById('confirmOverlay');
+  ov.classList.add('hidden');
+  ov.style.zIndex='';
+  var yb=document.getElementById('confirmYesBtn');
+  yb.textContent='Ja, löschen'; yb.style.background=''; yb.style.color=''; yb.style.borderColor='';
 }
 
 var WEEKDAY_NAMES = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
@@ -5861,6 +5865,9 @@ var EX_DB = {
 };
 
 function getExDesc(name){
+  // Eigene Übungen mit hinterlegten Schritten (z.B. von Claude) zuerst
+  var own = library.find(function(e){ return e.name===name && Array.isArray(e.steps) && e.steps.length; });
+  if(own) return {primary:[(own.muscle||'').split(',')[0].trim()], secondary:(own.muscle||'').split(',').slice(1).map(function(m){return m.trim();}).filter(Boolean), steps:own.steps};
   // Try exact match, then partial
   if(EX_DB[name]) return EX_DB[name];
   var keys=Object.keys(EX_DB);
@@ -7637,7 +7644,11 @@ function aiPlanBuildPrompt(wish){
   return 'Du bist Trainer für das BioForce-Heimtrainingsgerät. Stelle mir einen Trainingsplan zusammen.\n\n'
     +'MEINE WÜNSCHE:\n'+(wish || '(keine besonderen Wünsche – ein ausgewogener Ganzkörperplan)')+'\n\n'
     +'REGELN:\n'
-    +'- Verwende AUSSCHLIESSLICH Übungen aus der Liste unten und schreibe die Namen exakt so wie dort.\n'
+    +'- Verwende bevorzugt Übungen aus der Liste unten und schreibe ihre Namen exakt so wie dort.\n'
+    +'- Wünsche ich ausdrücklich eine Übung, die nicht in der Liste steht, oder fehlt eine passende, darfst du eine neue Übung verwenden. '
+    +'Jede neue Übung MUSS zusätzlich in "newExercises" beschrieben werden (cat: push, pull, legs oder core; bi: true = beidseitig, false = einseitig, "none" = Körpergewicht; '
+    +'equipment: bioforce, kurzhantel, langhantel oder calisthenics; steps: 3–4 kurze Ausführungsschritte).\n'
+    +'- Wenn du eine gewünschte Übung durch eine aus der Liste ersetzt, sag das in deiner Erklärung.\n'
     +'- "tags" pro Tag aus: '+AI_PLAN_TAGS.join(', ')+'. Ein Ruhetag hat tags ["rest"] und keine Übungen.\n'
     +'- "weekday" ist optional: 0=Montag … 6=Sonntag.\n'
     +'- "reps" ist ein Text, z.B. "12" oder "8-10".\n'
@@ -7650,8 +7661,13 @@ function aiPlanBuildPrompt(wish){
     +'  "days": [\n'
     +'    {"name": "Tag A", "tags": ["push"], "weekday": 0, "meta": "ca. 60 min",\n'
     +'     "exercises": [{"name": "Bankdrücken (BF)", "sets": 3, "reps": "12"}]}\n'
+    +'  ],\n'
+    +'  "newExercises": [\n'
+    +'    {"name": "Klimmzüge", "muscle": "Latissimus, Bizeps", "cat": "pull", "bi": "none", "equipment": "calisthenics",\n'
+    +'     "steps": ["Stange schulterbreit greifen", "Brust zur Stange ziehen", "Kontrolliert absenken"]}\n'
     +'  ]\n'
     +'}\n'
+    +'(Lass "newExercises" leer, wenn alle Übungen aus der Liste stammen.)\n'
     +'```\n\n'
     +'ÜBUNGSBIBLIOTHEK (Name | Muskeln | Seite | Ausrüstung):\n'+lines.join('\n');
 }
@@ -7689,6 +7705,8 @@ function aiPlanExtractJson(text){
 
 function aiPlanNorm(s){ return String(s||'').toLowerCase().replace(/\s+/g,' ').trim(); }
 
+var AI_CAT_ICON = {legs:'🦵', push:'💪', pull:'🏋', core:'🎯'};
+
 function aiPlanImport(){
   var data = aiPlanExtractJson(document.getElementById('aiPlanAnswer').value);
   if(!data || !Array.isArray(data.days) || !data.days.length){
@@ -7697,14 +7715,61 @@ function aiPlanImport(){
   }
   var byName = {};
   library.forEach(function(e){ byName[aiPlanNorm(e.name)] = e; });
-  var unknown = [];
+  // Von Claude beschriebene neue Übungen
+  var described = {};
+  (Array.isArray(data.newExercises) ? data.newExercises : []).forEach(function(x){
+    if(x && x.name) described[aiPlanNorm(x.name)] = x;
+  });
+  // Alle Übungen im Plan, die es in der Bibliothek noch nicht gibt
+  var newOnes = [], seen = {};
+  data.days.forEach(function(d){
+    var exList = Array.isArray(d.exercises) ? d.exercises : (Array.isArray(d.main) ? d.main : []);
+    exList.forEach(function(x){
+      if(!x || !x.name) return;
+      var k = aiPlanNorm(x.name);
+      if(byName[k] || seen[k]) return;
+      seen[k] = true;
+      var info = described[k] || {};
+      var cat = ['push','pull','legs','core'].indexOf(info.cat)!==-1 ? info.cat : 'push';
+      var bi = info.bi===false || info.bi==='false' ? false : (info.bi==='none' ? 'none' : true);
+      var entry = {
+        cat: cat, icon: AI_CAT_ICON[cat], name: String(x.name).trim(),
+        muscle: String(info.muscle || x.muscle || '—'), bi: bi,
+        equipment: info.equipment ? String(info.equipment) : undefined,
+        bioforce: info.equipment==='bioforce', custom: true, fromClaude: true
+      };
+      if(Array.isArray(info.steps) && info.steps.length) entry.steps = info.steps.map(String).slice(0,8);
+      newOnes.push({entry: entry, described: !!described[k]});
+    });
+  });
+  if(!newOnes.length){ aiPlanApply(data, []); return; }
+
+  var names = newOnes.map(function(n){ return n.entry.name + (n.described ? '' : ' (ohne Beschreibung)'); });
+  document.getElementById('confirmTitle').textContent = newOnes.length===1 ? 'Neue Übung im Plan' : newOnes.length+' neue Übungen im Plan';
+  document.getElementById('confirmMsg').textContent = 'Claude hat Übungen eingeplant, die noch nicht in deiner Bibliothek sind: '
+    + names.join(', ') + '. Sie werden als eigene Übungen zur Bibliothek hinzugefügt. Du kannst sie dort jederzeit wieder löschen.';
+  var yes = document.getElementById('confirmYesBtn');
+  yes.textContent = 'Hinzufügen & Plan anlegen';
+  yes.style.background = 'var(--accent)'; yes.style.color = 'var(--bg)'; yes.style.borderColor = 'var(--accent)';
+  yes.onclick = function(){ closeConfirm(); aiPlanApply(data, newOnes.map(function(n){ return n.entry; })); };
+  var ov = document.getElementById('confirmOverlay');
+  ov.style.zIndex = '2300'; // über dem Claude-Dialog
+  ov.classList.remove('hidden');
+}
+
+function aiPlanApply(data, newEntries){
+  newEntries.forEach(function(e){
+    if(e.equipment===undefined) delete e.equipment;
+    library.push(e);
+  });
+  var byName = {};
+  library.forEach(function(e){ byName[aiPlanNorm(e.name)] = e; });
   var days = data.days.map(function(d, i){
     var tags = (Array.isArray(d.tags) ? d.tags : []).filter(function(t){ return AI_PLAN_TAGS.indexOf(t)!==-1; });
     if(!tags.length) tags = ['full'];
     var exList = Array.isArray(d.exercises) ? d.exercises : (Array.isArray(d.main) ? d.main : []);
     var main = tags.indexOf('rest')!==-1 ? [] : exList.filter(function(x){ return x && x.name; }).map(function(x){
       var lib = byName[aiPlanNorm(x.name)];
-      if(!lib) unknown.push(x.name);
       var sets = parseInt(x.sets, 10);
       return {
         icon: lib ? lib.icon : '💪',
@@ -7736,11 +7801,7 @@ function aiPlanImport(){
   closeAiPlan();
   showPage('plan');
   renderNav(); renderDays();
-  if(unknown.length){
-    showToast('✓ '+name+' angelegt – '+unknown.length+' Übung'+(unknown.length===1?'':'en')+' nicht in der Bibliothek: '+unknown.slice(0,2).join(', '), 4500);
-  } else {
-    showToast('✓ '+name+' angelegt', 2500);
-  }
+  showToast('✓ '+name+' angelegt'+(newEntries.length ? ' · '+newEntries.length+' neue Übung'+(newEntries.length===1?'':'en')+' in der Bibliothek' : ''), 3000);
 }
 
 function openQuickAddSplit(){
