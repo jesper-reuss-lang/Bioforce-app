@@ -725,6 +725,14 @@ html,body{overflow-x:hidden;background:var(--bg);}
 .shuf-go:active{background:#b8e02a;}
 .shuf-cancel{flex:0 0 auto;padding:.9rem 1rem;background:none;color:var(--muted2);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--border2);border-radius:7px;cursor:pointer;min-height:50px;}
 .shuf-cancel:active{color:var(--accent);border-color:var(--accent);}
+.ai-plan-box{max-height:90vh;overflow-y:auto;}
+.ai-step{display:flex;align-items:center;gap:8px;margin:.9rem 0 .4rem;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text2);}
+.ai-step-num{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.ai-textarea{width:100%;box-sizing:border-box;resize:vertical;font-size:15px;line-height:1.4;}
+.ai-btn{width:100%;margin-top:.5rem;}
+.ai-hint{font-size:12px;color:var(--muted);margin:.4rem 0 .2rem;line-height:1.4;}
+.ai-open-btn{width:100%;margin-top:.75rem;padding:.8rem;background:none;border:1px dashed var(--border2);border-radius:10px;color:var(--accent);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;}
+.ai-open-btn:active{background:var(--accent3);}
 /* BIBLIOTHEK OVERLAY */
 .libov-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:1800;display:flex;align-items:flex-start;justify-content:center;padding:.5rem;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 .libov-panel{background:var(--bg);border:1px solid var(--border2);border-radius:12px;width:100%;max-width:600px;margin:0 auto;display:flex;flex-direction:column;max-height:92vh;}
@@ -2027,6 +2035,27 @@ button:active:not(:disabled){transform:scale(.96);}
     <div class="shuf-btns">
       <button class="shuf-cancel" onclick="closeQuickAddSplit()">Abbrechen</button>
       <button class="shuf-go" onclick="confirmQuickAddSplit()">✓ Erstellen</button>
+    </div>
+    <button class="ai-open-btn" onclick="openAiPlan()">✨ Oder: Plan mit Claude erstellen</button>
+  </div>
+</div>
+
+<!-- PLAN MIT CLAUDE ERSTELLEN -->
+<div class="shuf-overlay hidden" id="aiPlanOverlay" onclick="if(event.target===this)closeAiPlan()">
+  <div class="shuf-box ai-plan-box">
+    <div class="shuf-icon">✨</div>
+    <div class="shuf-title">Plan mit Claude erstellen</div>
+    <div class="shuf-desc">Beschreibe deinen Wunschplan. Claude stellt ihn aus deiner Übungsbibliothek zusammen. Das läuft über dein Claude-Abo in der Claude-App.</div>
+    <div class="ai-step"><span class="ai-step-num">1</span>Was soll der Plan enthalten?</div>
+    <textarea class="add-input ai-textarea" id="aiPlanWish" rows="4" placeholder="z.B. 3 Tage pro Woche, je ca. 60 min, Schwerpunkt Rücken und Schultern, Mo/Mi/Fr, keine Langhantel"></textarea>
+    <button class="shuf-go ai-btn" onclick="aiPlanCopyPrompt()">Anfrage kopieren &amp; Claude öffnen</button>
+    <div class="ai-hint" id="aiPlanCopyHint">In der Claude-App einfügen und abschicken.</div>
+    <textarea class="add-input ai-textarea hidden" id="aiPlanPromptFallback" rows="4" readonly></textarea>
+    <div class="ai-step"><span class="ai-step-num">2</span>Antwort von Claude hier einfügen</div>
+    <textarea class="add-input ai-textarea" id="aiPlanAnswer" rows="4" placeholder="Die komplette Antwort einfügen – der Plan wird automatisch erkannt."></textarea>
+    <div class="shuf-btns">
+      <button class="shuf-cancel" onclick="closeAiPlan()">Abbrechen</button>
+      <button class="shuf-go" onclick="aiPlanImport()">✓ Plan übernehmen</button>
     </div>
   </div>
 </div>
@@ -7583,6 +7612,137 @@ function _ivUnbindEvents(){
 }
 
 // ── QUICK SPLIT MANAGEMENT ──
+// ── PLAN MIT CLAUDE ERSTELLEN ──
+// Ablauf: Wünsche eingeben → Anfrage (inkl. Übungsbibliothek + Format) in die
+// Zwischenablage → in der Claude-App einfügen → Antwort zurück einfügen →
+// Plan wird als neuer Split angelegt und kann wie gewohnt trainiert werden.
+var AI_PLAN_TAGS = ['full','push','pull','legs','back','chest','shoulder','arms','glutes','rest'];
+
+function openAiPlan(){
+  closeQuickAddSplit();
+  document.getElementById('aiPlanAnswer').value = '';
+  document.getElementById('aiPlanPromptFallback').classList.add('hidden');
+  document.getElementById('aiPlanCopyHint').textContent = 'In der Claude-App einfügen und abschicken.';
+  document.getElementById('aiPlanOverlay').classList.remove('hidden');
+  setTimeout(function(){ document.getElementById('aiPlanWish').focus(); }, 100);
+}
+function closeAiPlan(){ document.getElementById('aiPlanOverlay').classList.add('hidden'); }
+
+function aiPlanBuildPrompt(wish){
+  var lines = library.map(function(e){
+    var eq = e.equipment || (e.bioforce ? 'bioforce' : 'sonstige');
+    var side = e.bi==='none' ? 'Körpergewicht' : (e.bi ? 'beidseitig' : 'einseitig');
+    return '- '+e.name+' | '+(e.muscle||'')+' | '+side+' | '+eq;
+  });
+  return 'Du bist Trainer für das BioForce-Heimtrainingsgerät. Stelle mir einen Trainingsplan zusammen.\n\n'
+    +'MEINE WÜNSCHE:\n'+(wish || '(keine besonderen Wünsche – ein ausgewogener Ganzkörperplan)')+'\n\n'
+    +'REGELN:\n'
+    +'- Verwende AUSSCHLIESSLICH Übungen aus der Liste unten und schreibe die Namen exakt so wie dort.\n'
+    +'- "tags" pro Tag aus: '+AI_PLAN_TAGS.join(', ')+'. Ein Ruhetag hat tags ["rest"] und keine Übungen.\n'
+    +'- "weekday" ist optional: 0=Montag … 6=Sonntag.\n'
+    +'- "reps" ist ein Text, z.B. "12" oder "8-10".\n'
+    +'- Antworte mit genau EINEM JSON-Codeblock in diesem Format und danach höchstens 2 Sätzen Erklärung:\n\n'
+    +'```json\n'
+    +'{\n'
+    +'  "type": "bioforce-plan",\n'
+    +'  "name": "Kurzer Planname",\n'
+    +'  "desc": "z.B. 3× pro Woche · ca. 60 min",\n'
+    +'  "days": [\n'
+    +'    {"name": "Tag A", "tags": ["push"], "weekday": 0, "meta": "ca. 60 min",\n'
+    +'     "exercises": [{"name": "Bankdrücken (BF)", "sets": 3, "reps": "12"}]}\n'
+    +'  ]\n'
+    +'}\n'
+    +'```\n\n'
+    +'ÜBUNGSBIBLIOTHEK (Name | Muskeln | Seite | Ausrüstung):\n'+lines.join('\n');
+}
+
+function aiPlanCopyPrompt(){
+  var prompt = aiPlanBuildPrompt(document.getElementById('aiPlanWish').value.trim());
+  var hint = document.getElementById('aiPlanCopyHint');
+  var fb = document.getElementById('aiPlanPromptFallback');
+  var openClaude = function(){ window.open('https://claude.ai/new', '_blank'); };
+  var fallback = function(){
+    fb.value = prompt;
+    fb.classList.remove('hidden');
+    fb.focus(); fb.select();
+    hint.textContent = 'Kopieren hat nicht geklappt – bitte den Text unten markieren, kopieren und in Claude einfügen.';
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(prompt).then(function(){
+      hint.textContent = '✓ Kopiert! In der Claude-App einfügen, abschicken und die Antwort unten einfügen.';
+      showToast('Anfrage kopiert ✓');
+      openClaude();
+    }, fallback);
+  } else {
+    fallback();
+  }
+}
+
+// Holt das JSON aus der Antwort (Codeblock oder erstes {...})
+function aiPlanExtractJson(text){
+  var m = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  var src = m ? m[1] : text;
+  var a = src.indexOf('{'), b = src.lastIndexOf('}');
+  if(a < 0 || b <= a) return null;
+  try { return JSON.parse(src.slice(a, b+1)); } catch(e){ return null; }
+}
+
+function aiPlanNorm(s){ return String(s||'').toLowerCase().replace(/\s+/g,' ').trim(); }
+
+function aiPlanImport(){
+  var data = aiPlanExtractJson(document.getElementById('aiPlanAnswer').value);
+  if(!data || !Array.isArray(data.days) || !data.days.length){
+    showToast('⚠ Kein Plan in der Antwort gefunden', 3000);
+    return;
+  }
+  var byName = {};
+  library.forEach(function(e){ byName[aiPlanNorm(e.name)] = e; });
+  var unknown = [];
+  var days = data.days.map(function(d, i){
+    var tags = (Array.isArray(d.tags) ? d.tags : []).filter(function(t){ return AI_PLAN_TAGS.indexOf(t)!==-1; });
+    if(!tags.length) tags = ['full'];
+    var exList = Array.isArray(d.exercises) ? d.exercises : (Array.isArray(d.main) ? d.main : []);
+    var main = tags.indexOf('rest')!==-1 ? [] : exList.filter(function(x){ return x && x.name; }).map(function(x){
+      var lib = byName[aiPlanNorm(x.name)];
+      if(!lib) unknown.push(x.name);
+      var sets = parseInt(x.sets, 10);
+      return {
+        icon: lib ? lib.icon : '💪',
+        name: lib ? lib.name : String(x.name),
+        muscle: lib ? lib.muscle : String(x.muscle || '—'),
+        sets: (sets>=1 && sets<=20) ? sets : 3,
+        reps: (x.reps===undefined || x.reps===null) ? '12' : String(x.reps),
+        bi: lib ? lib.bi : true
+      };
+    });
+    var day = {name: String(d.name || ('Tag '+(i+1))), tags: tags, meta: String(d.meta || (main.length+' Übungen')), main: main};
+    var wd = parseInt(d.weekday, 10);
+    if(wd>=0 && wd<=6) day.weekday = wd;
+    return day;
+  });
+  if(!days.some(function(d){ return d.main.length; })){
+    showToast('⚠ Der Plan enthält keine Übungen', 3000);
+    return;
+  }
+  var name = String(data.name || 'Claude-Plan').slice(0, 40);
+  var key = 'ai', n = 2;
+  while(SPLITS[key] !== undefined){ key = 'ai'+n; n++; }
+  savePlanSnapshot('Vor Claude-Plan');
+  SPLITS[key] = {name: name, desc: String(data.desc || (days.length+' Tage')), days: days};
+  activeSplit = key; activeDay = 0; detailEditMode = false;
+  heatmapActiveSplit = key;
+  if(typeof migrateSplitMuscles === 'function') migrateSplitMuscles();
+  saveState();
+  closeAiPlan();
+  showPage('plan');
+  renderNav(); renderDays();
+  if(unknown.length){
+    showToast('✓ '+name+' angelegt – '+unknown.length+' Übung'+(unknown.length===1?'':'en')+' nicht in der Bibliothek: '+unknown.slice(0,2).join(', '), 4500);
+  } else {
+    showToast('✓ '+name+' angelegt', 2500);
+  }
+}
+
 function openQuickAddSplit(){
   document.getElementById('quickSplitName').value='';
   document.getElementById('quickSplitDesc').value='';
